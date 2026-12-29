@@ -845,4 +845,406 @@ export function AdminDashboardClient({
                     {selectedInquiry.mobileNumber}
                   </p>
                 </div>
- 
+                <div>
+                  <p className="text-xs text-neutral-500">TV Brand</p>
+                  <p className="font-medium text-brand-black">{selectedInquiry.tvBrand}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-neutral-500">Model</p>
+                  <p className="font-medium text-brand-black">
+                    {selectedInquiry.tvModel || "—"}
+                  </p>
+                </div>
+              </div>
+              {selectedInquiry.email && (
+                <div>
+                  <p className="text-xs text-neutral-500">Email</p>
+                  <p className="text-brand-black">{selectedInquiry.email}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-xs text-neutral-500 mb-1">Problem Description</p>
+                <p className="rounded-lg bg-brand-light border border-neutral-200 p-3 text-neutral-800 whitespace-pre-wrap">
+                  {selectedInquiry.problemDescription}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={buildTelUrl(selectedInquiry.mobileNumber)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-black px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-charcoal"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>Call Customer</span>
+                </a>
+                <a
+                  href={buildWhatsAppUrl(
+                    selectedInquiry.mobileNumber.length === 10
+                      ? `91${selectedInquiry.mobileNumber}`
+                      : selectedInquiry.mobileNumber,
+                    `Hello ${selectedInquiry.customerName}, regarding your ${selectedInquiry.tvBrand} TV repair inquiry at BHASKAR ELECTRONICS.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#15803D]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp Customer</span>
+                </a>
+              </div>
+
+              <div className="pt-3 border-t border-neutral-100 space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-1">
+                    Update Status
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as InquiryStatus)}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-brand-red focus:outline-none"
+                  >
+                    {INQUIRY_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-1">
+                    Internal Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="Add workshop notes or follow-up details..."
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-brand-red focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between px-6 py-4 bg-brand-light border-t border-neutral-200">
+              <button
+                type="button"
+                onClick={() => handleDeleteInquiry(selectedInquiry.id)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-red hover:underline"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Delete</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveInquiry}
+                disabled={savingInquiry}
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-red px-5 py-2 text-sm font-semibold text-white hover:bg-brand-red-hover disabled:opacity-60"
+              >
+                {savingInquiry && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Save Update</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SERVICE ADD/EDIT MODAL */}
+      {serviceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveService}
+            className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-brand-black text-white">
+              <h3 className="font-display text-lg font-bold">
+                {serviceForm.id ? "Edit Service" : "Add New Service"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setServiceModalOpen(false)}
+                className="text-brand-silver hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SettingsField
+                  label="Service Title *"
+                  value={serviceForm.title}
+                  onChange={(v) => setServiceForm({ ...serviceForm, title: v })}
+                />
+                <SettingsField
+                  label="URL Slug (auto if blank)"
+                  value={serviceForm.slug}
+                  onChange={(v) => setServiceForm({ ...serviceForm, slug: v })}
+                />
+              </div>
+
+              <SettingsTextarea
+                label="Short Description *"
+                rows={2}
+                value={serviceForm.shortDescription}
+                onChange={(v) => setServiceForm({ ...serviceForm, shortDescription: v })}
+              />
+              <SettingsTextarea
+                label="Detailed Description *"
+                rows={3}
+                value={serviceForm.detailedDescription}
+                onChange={(v) =>
+                  setServiceForm({ ...serviceForm, detailedDescription: v })
+                }
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                    Icon
+                  </label>
+                  <select
+                    value={serviceForm.icon}
+                    onChange={(e) => setServiceForm({ ...serviceForm, icon: e.target.value })}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-brand-red focus:outline-none"
+                  >
+                    {AVAILABLE_ICONS.map((ic) => (
+                      <option key={ic} value={ic}>
+                        {ic}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                    Display Order
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    value={serviceForm.order}
+                    onChange={(e) =>
+                      setServiceForm({ ...serviceForm, order: Number(e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-brand-red focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 text-sm font-medium text-brand-black cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={serviceForm.isActive}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, isActive: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-brand-red rounded"
+                    />
+                    <span>Active on Website</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                  Service Image URL or Upload
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={serviceForm.imageUrl}
+                    onChange={(e) =>
+                      setServiceForm({ ...serviceForm, imageUrl: e.target.value })
+                    }
+                    placeholder="/images/hero-tv-repair.jpg"
+                    className="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-brand-red focus:outline-none"
+                  />
+                  <label className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-brand-light px-4 py-2 text-xs font-semibold text-brand-black hover:bg-neutral-200 cursor-pointer shrink-0">
+                    {uploadingImage ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    <span>Upload Image</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleImageUpload(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <SettingsTextarea
+                label="Common Problems Addressed (one per line)"
+                rows={4}
+                value={serviceForm.commonProblemsText}
+                onChange={(v) =>
+                  setServiceForm({ ...serviceForm, commonProblemsText: v })
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-brand-light border-t border-neutral-200">
+              <button
+                type="button"
+                onClick={() => setServiceModalOpen(false)}
+                className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-brand-black hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingService}
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-red px-5 py-2 text-sm font-semibold text-white hover:bg-brand-red-hover disabled:opacity-60"
+              >
+                {savingService && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{serviceForm.id ? "Update Service" : "Create Service"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InquiryTable({
+  rows,
+  onView,
+  onDelete,
+}: {
+  rows: InquiryRow[];
+  onView: (row: InquiryRow) => void;
+  onDelete: (id: string) => void;
+}) {
+  if (!rows.length) {
+    return (
+      <div className="py-12 px-6 text-center text-sm text-neutral-500">
+        No inquiries found.
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-brand-light/80 border-b border-neutral-200 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+          <tr>
+            <th className="px-5 py-3.5">Customer</th>
+            <th className="px-5 py-3.5">TV Brand / Model</th>
+            <th className="px-5 py-3.5">Status</th>
+            <th className="px-5 py-3.5">Date</th>
+            <th className="px-5 py-3.5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-neutral-100">
+          {rows.map((row) => (
+            <tr key={row.id} className="hover:bg-brand-light/40 transition-colors">
+              <td className="px-5 py-3.5">
+                <p className="font-semibold text-brand-black">{row.customerName}</p>
+                <p className="text-xs text-neutral-500">{row.mobileNumber}</p>
+              </td>
+              <td className="px-5 py-3.5">
+                <p className="text-brand-black font-medium">{row.tvBrand}</p>
+                <p className="text-xs text-neutral-500 truncate max-w-[200px]">
+                  {row.tvModel || row.problemDescription}
+                </p>
+              </td>
+              <td className="px-5 py-3.5">
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                    STATUS_BADGE[row.status]
+                  }`}
+                >
+                  {row.status}
+                </span>
+              </td>
+              <td className="px-5 py-3.5 text-xs text-neutral-500 whitespace-nowrap">
+                {new Date(row.createdAt).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </td>
+              <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onView(row)}
+                    className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-brand-black hover:bg-brand-light"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>View</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(row.id)}
+                    className="inline-flex items-center justify-center rounded-md border border-red-200 p-1.5 text-brand-red hover:bg-red-50"
+                    aria-label={`Delete inquiry from ${row.customerName}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SettingsField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  type?: string;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-neutral-600 mb-1">
+        {label}
+      </label>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-brand-black focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15"
+      />
+    </div>
+  );
+}
+
+function SettingsTextarea({
+  label,
+  value,
+  onChange,
+  rows = 3,
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  rows?: number;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-neutral-600 mb-1">
+        {label}
+      </label>
+      <textarea
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-brand-black focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15 resize-y"
+      />
+    </div>
+  );
+}
