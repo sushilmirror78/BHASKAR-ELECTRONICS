@@ -1,3 +1,5 @@
+import { redisRateLimit } from "@/lib/redis-cache";
+
 interface RateBucket {
   count: number;
   resetAt: number;
@@ -5,11 +7,13 @@ interface RateBucket {
 
 const buckets = new Map<string, RateBucket>();
 
-export function checkRateLimit(
+export async function checkRateLimit(
   key: string,
   maxRequests: number,
   windowMs: number
-): { allowed: boolean; retryAfterSec: number } {
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const sharedLimit = await redisRateLimit(key, maxRequests, windowMs);
+  if (sharedLimit) return sharedLimit;
   const now = Date.now();
   const existing = buckets.get(key);
 
@@ -36,7 +40,9 @@ export function checkRateLimit(
 }
 
 export function getClientIp(request: Request): string {
+  const trustedRealIp = request.headers.get("x-real-ip");
+  if (trustedRealIp) return trustedRealIp.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") || "unknown";
+  if (forwarded) return forwarded.split(",").at(-1)?.trim() || "unknown";
+  return "unknown";
 }

@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
-import { createSessionToken, setSessionCookie } from "@/lib/auth";
+import { createSessionToken, setSessionCookie, hashIp } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validation";
 import { AdminUser } from "@/models/AdminUser";
+import { recordAdminAlert } from "@/lib/monitoring";
+import { isIpBlocked } from "@/lib/controls";
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  const rate = checkRateLimit(`admin-login:${ip}`, 10, 15 * 60 * 1000);
+  if (await isIpBlocked(hashIp(ip))) {
+    return NextResponse.json({ error: "Sign-in from this network is restricted. Contact an administrator." }, { status: 403 });
+  }
+  const rate = await checkRateLimit(`admin-login:${ip}`, 10, 15 * 60 * 1000);
   if (!rate.allowed) {
+      await recordAdminAlert({ actorRole: "system", action: "login_rate_limited", target: "admin-login", summary: "Repeated admin login attempts were rate limited.", severity: "critical", ipHash: hashIp(ip), dedupeKey: `login-rate:${hashIp(ip)}` });
     return NextResponse.json(
       { error: "Too many login attempts. Please try again later." },
       { status: 429 }
@@ -29,7 +35,8 @@ export async function POST(request: Request) {
     await connectDB();
     const email = parsed.data.email.toLowerCase();
     const user = await AdminUser.findOne({ email });
-    if (!user) {
+    if (!user || user.isActive === false) {
+      await recordAdminAlert({ actorEmail: email, actorRole: "system", action: "login_failed", target: "admin-login", summary: "A failed admin sign-in attempt was recorded.", severity: "warning", ipHash: hashIp(ip), dedupeKey: `login-failed:${hashIp(ip)}:${email}` });
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -38,6 +45,7 @@ export async function POST(request: Request) {
 
     const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
     if (!valid) {
+      await recordAdminAlert({ actorEmail: email, actorRole: "system", action: "login_failed", target: "admin-login", summary: "A failed admin sign-in attempt was recorded.", severity: "warning", ipHash: hashIp(ip), dedupeKey: `login-failed:${hashIp(ip)}:${email}` });
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -46,12 +54,14 @@ export async function POST(request: Request) {
 
     user.lastLoginAt = new Date();
     await user.save();
+    await recordAdminAlert({ actorId: String(user._id), actorEmail: user.email, actorRole: user.role, action: "signed_in", target: "admin-login", summary: `${user.role} signed in successfully.`, severity: "info", ipHash: hashIp(ip) });
 
     const token = createSessionToken({
       id: String(user._id),
       email: user.email,
       name: user.name,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
 
     const response = NextResponse.json({

@@ -6,7 +6,7 @@ type BrandLogoProps = {
 };
 
 const sizes = {
-  header: { mark: "h-[68px] w-[68px] sm:h-[78px] sm:w-[78px]", title: "text-[22px] sm:text-[26px]", subtitle: "text-[17px] sm:text-[21px]" },
+  header: { mark: "h-12 w-12 sm:h-14 sm:w-14 xl:h-[78px] xl:w-[78px]", title: "text-[16px] sm:text-[18px] xl:text-[26px]", subtitle: "text-[12px] sm:text-[14px] xl:text-[21px]" },
   footer: { mark: "h-14 w-14", title: "text-xl", subtitle: "text-base" },
   admin: { mark: "h-20 w-20", title: "text-2xl", subtitle: "text-lg" },
   sidebar: { mark: "h-10 w-10", title: "text-sm", subtitle: "text-[11px]" },
@@ -17,7 +17,7 @@ export function BrandLogo({ size = "header", tone = "on-light" }: BrandLogoProps
   const titleColor = tone === "on-dark" ? "text-white" : "text-[#101214]";
 
   return (
-    <span className="inline-flex items-center gap-2.5 sm:gap-3">
+    <span className="inline-flex items-center gap-2 sm:gap-2.5 xl:gap-3">
       <Image
         src="/logo-mark.png"
         alt=""

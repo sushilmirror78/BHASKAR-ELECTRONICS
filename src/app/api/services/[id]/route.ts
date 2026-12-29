@@ -4,6 +4,9 @@ import { connectDB } from "@/lib/mongodb";
 import { getAdminSession } from "@/lib/auth";
 import { serviceSchema, slugify } from "@/lib/validation";
 import { Service } from "@/models/Service";
+import { deleteCached, PUBLIC_SERVICES_CACHE_KEY } from "@/lib/redis-cache";
+import { isFunctionPaused } from "@/lib/controls";
+import { recordAdminAlert } from "@/lib/monitoring";
 
 export async function GET(
   _request: Request,
@@ -45,6 +48,7 @@ export async function PUT(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (await isFunctionPaused("service-edits")) return NextResponse.json({ error: "Service edits are paused by an administrator." }, { status: 423 });
 
   try {
     const { id } = await context.params;
@@ -82,10 +86,12 @@ export async function PUT(
       { $set: parsed.data },
       { new: true }
     ).lean();
+    await deleteCached(PUBLIC_SERVICES_CACHE_KEY);
 
     if (!updated) {
       return NextResponse.json({ error: "Service not found." }, { status: 404 });
     }
+    await recordAdminAlert({ actorId: session.sub, actorEmail: session.email, actorRole: session.role, action: "service_updated", target: id, summary: `Service “${updated.title}” updated by ${session.role}.`, severity: "info" });
 
     return NextResponse.json({
       service: {
@@ -116,6 +122,7 @@ export async function DELETE(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (await isFunctionPaused("service-edits")) return NextResponse.json({ error: "Service edits are paused by an administrator." }, { status: 423 });
 
   try {
     const { id } = await context.params;
@@ -125,9 +132,11 @@ export async function DELETE(
 
     await connectDB();
     const deleted = await Service.findByIdAndDelete(id);
+    await deleteCached(PUBLIC_SERVICES_CACHE_KEY);
     if (!deleted) {
       return NextResponse.json({ error: "Service not found." }, { status: 404 });
     }
+    await recordAdminAlert({ actorId: session.sub, actorEmail: session.email, actorRole: session.role, action: "service_deleted", target: id, summary: `A service was deleted by ${session.role}.`, severity: "warning" });
 
     return NextResponse.json({ message: "Service deleted successfully." });
   } catch (err) {

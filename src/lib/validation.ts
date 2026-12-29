@@ -56,6 +56,7 @@ export const serviceSchema = z.object({
 });
 
 export const settingsSchema = z.object({
+  googleAuthEnabled: z.boolean().optional().default(false),
   businessName: z.string().trim().min(2).max(120),
   ownerName: z.string().trim().min(2).max(120),
   category: z.string().trim().min(2).max(160),

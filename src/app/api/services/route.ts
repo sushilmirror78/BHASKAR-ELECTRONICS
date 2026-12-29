@@ -3,6 +3,9 @@ import { connectDB } from "@/lib/mongodb";
 import { getAdminSession } from "@/lib/auth";
 import { serviceSchema, slugify } from "@/lib/validation";
 import { Service } from "@/models/Service";
+import { deleteCached, PUBLIC_SERVICES_CACHE_KEY } from "@/lib/redis-cache";
+import { isFunctionPaused } from "@/lib/controls";
+import { recordAdminAlert } from "@/lib/monitoring";
 
 export async function GET(request: Request) {
   try {
@@ -50,6 +53,7 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (await isFunctionPaused("service-edits")) return NextResponse.json({ error: "Service edits are paused by an administrator." }, { status: 423 });
 
   try {
     const raw = await request.json();
@@ -75,6 +79,8 @@ export async function POST(request: Request) {
     }
 
     const created = await Service.create(parsed.data);
+    await deleteCached(PUBLIC_SERVICES_CACHE_KEY);
+    await recordAdminAlert({ actorId: session.sub, actorEmail: session.email, actorRole: session.role, action: "service_created", target: String(created._id), summary: `Service “${created.title}” created by ${session.role}.`, severity: "info" });
     return NextResponse.json(
       {
         service: {

@@ -5,6 +5,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { inquirySchema } from "@/lib/validation";
 import { INQUIRY_STATUSES } from "@/lib/constants";
 import { Inquiry } from "@/models/Inquiry";
+import { isFunctionPaused, isIpBlocked } from "@/lib/controls";
+import { recordAdminAlert } from "@/lib/monitoring";
 
 export async function GET(request: Request) {
   const session = await getAdminSession();
@@ -17,7 +19,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
     const q = searchParams.get("q")?.trim();
-    const limit = Math.min(200, Math.max(1, Number(searchParams.get("limit")) || 100));
+    const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit")) || 50));
+    const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
     const filter: Record<string, unknown> = {};
     if (status && (INQUIRY_STATUSES as readonly string[]).includes(status)) {
@@ -35,10 +38,11 @@ export async function GET(request: Request) {
       ];
     }
 
-    const docs = await Inquiry.find(filter)
+    const [docs, total] = await Promise.all([Inquiry.find(filter)
       .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
       .limit(limit)
-      .lean();
+      .lean(), Inquiry.countDocuments(filter)]);
 
     const inquiries = docs.map((d) => ({
       id: String(d._id),
@@ -54,7 +58,10 @@ export async function GET(request: Request) {
       updatedAt: d.updatedAt,
     }));
 
-    return NextResponse.json({ inquiries });
+    return NextResponse.json({
+      inquiries,
+      pagination: { page, limit, total, hasMore: page * limit < total },
+    });
   } catch (err) {
     console.error("GET /api/inquiries error:", err);
     return NextResponse.json(
@@ -66,8 +73,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  const limit = checkRateLimit(`inquiry:${ip}`, 8, 15 * 60 * 1000);
+  const ipHash = hashIp(ip);
+  if (await isIpBlocked(ipHash)) {
+    return NextResponse.json({ error: "Online requests from this network are currently restricted. Please contact the workshop by phone." }, { status: 403 });
+  }
+  if (await isFunctionPaused("inquiry-intake")) {
+    return NextResponse.json({ error: "Online repair requests are temporarily paused. Please call or WhatsApp us for assistance." }, { status: 503 });
+  }
+  const limit = await checkRateLimit(`inquiry:${ip}`, 8, 15 * 60 * 1000);
   if (!limit.allowed) {
+    await recordAdminAlert({ actorRole: "system", action: "inquiry_rate_limited", target: "inquiry-intake", summary: "Repeated public repair form submissions were rate limited.", severity: "critical", ipHash, dedupeKey: `inquiry-rate:${ipHash}` });
     return NextResponse.json(
       {
         error: `Too many requests. Please wait ${Math.ceil(limit.retryAfterSec / 60)} minute(s) before trying again.`,
@@ -106,8 +121,9 @@ export async function POST(request: Request) {
       tvModel: parsed.data.tvModel || "",
       problemDescription: parsed.data.problemDescription,
       status: "New",
-      ipHash: hashIp(ip),
+      ipHash,
     });
+    await recordAdminAlert({ actorRole: "public", action: "inquiry_submitted", target: "inquiry-intake", summary: "A new repair inquiry was submitted through the public form.", severity: "info", ipHash });
 
     return NextResponse.json(
       {

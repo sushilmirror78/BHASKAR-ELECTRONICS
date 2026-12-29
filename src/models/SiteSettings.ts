@@ -2,6 +2,9 @@ import mongoose, { Schema, type Document, type Model } from "mongoose";
 
 export interface ISiteSettings extends Document {
   key: string;
+  googleAuthEnabled: boolean;
+  pausedFunctions: string[];
+  blockedIpHashes: string[];
   businessName: string;
   ownerName: string;
   category: string;
@@ -27,6 +30,9 @@ export interface ISiteSettings extends Document {
 const SiteSettingsSchema = new Schema<ISiteSettings>(
   {
     key: { type: String, unique: true, default: "main" },
+    googleAuthEnabled: { type: Boolean, default: false },
+    pausedFunctions: { type: [String], default: [] },
+    blockedIpHashes: { type: [String], default: [] },
     businessName: { type: String, required: true, trim: true },
     ownerName: { type: String, required: true, trim: true },
     category: { type: String, required: true, trim: true },

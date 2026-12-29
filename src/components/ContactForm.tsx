@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Send, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 
 interface FormState {
@@ -32,9 +32,12 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const submitLock = useRef(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     setSuccess(null);
     setError(null);
@@ -63,6 +66,7 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
       setError("Network error. Please try again or call us directly.");
     } finally {
       setSubmitting(false);
+      submitLock.current = false;
     }
   }
 
@@ -125,13 +129,15 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
             id="customerName"
             type="text"
             required
+            aria-invalid={Boolean(fieldErrors.customerName)}
+            aria-describedby={fieldErrors.customerName ? "customerName-error" : undefined}
             placeholder="Your full name"
             value={form.customerName}
             onChange={(e) => updateField("customerName", e.target.value)}
             className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-brand-black placeholder:text-neutral-400 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
           />
           {fieldErrors.customerName?.[0] && (
-            <p className="mt-1 text-xs text-brand-red">{fieldErrors.customerName[0]}</p>
+            <p id="customerName-error" className="mt-1 text-xs text-brand-red">{fieldErrors.customerName[0]}</p>
           )}
         </div>
 
@@ -146,13 +152,15 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
             id="mobileNumber"
             type="tel"
             required
+            aria-invalid={Boolean(fieldErrors.mobileNumber)}
+            aria-describedby={fieldErrors.mobileNumber ? "mobileNumber-error" : undefined}
             placeholder="e.g. 9876543210"
             value={form.mobileNumber}
             onChange={(e) => updateField("mobileNumber", e.target.value)}
             className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-brand-black placeholder:text-neutral-400 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
           />
           {fieldErrors.mobileNumber?.[0] && (
-            <p className="mt-1 text-xs text-brand-red">{fieldErrors.mobileNumber[0]}</p>
+            <p id="mobileNumber-error" className="mt-1 text-xs text-brand-red">{fieldErrors.mobileNumber[0]}</p>
           )}
         </div>
       </div>
@@ -167,13 +175,15 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
         <input
           id="email"
           type="email"
+          aria-invalid={Boolean(fieldErrors.email)}
+          aria-describedby={fieldErrors.email ? "email-error" : undefined}
           placeholder="you@example.com"
           value={form.email}
           onChange={(e) => updateField("email", e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-brand-black placeholder:text-neutral-400 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
         />
         {fieldErrors.email?.[0] && (
-          <p className="mt-1 text-xs text-brand-red">{fieldErrors.email[0]}</p>
+          <p id="email-error" className="mt-1 text-xs text-brand-red">{fieldErrors.email[0]}</p>
         )}
       </div>
 
@@ -189,13 +199,15 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
             id="tvBrand"
             type="text"
             required
+            aria-invalid={Boolean(fieldErrors.tvBrand)}
+            aria-describedby={fieldErrors.tvBrand ? "tvBrand-error" : undefined}
             placeholder="e.g. Samsung, LG, Sony, Mi"
             value={form.tvBrand}
             onChange={(e) => updateField("tvBrand", e.target.value)}
             className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-brand-black placeholder:text-neutral-400 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
           />
           {fieldErrors.tvBrand?.[0] && (
-            <p className="mt-1 text-xs text-brand-red">{fieldErrors.tvBrand[0]}</p>
+            <p id="tvBrand-error" className="mt-1 text-xs text-brand-red">{fieldErrors.tvBrand[0]}</p>
           )}
         </div>
 
@@ -228,19 +240,22 @@ export function ContactForm({ defaultProblem = "" }: { defaultProblem?: string }
           id="problemDescription"
           rows={4}
           required
+          aria-invalid={Boolean(fieldErrors.problemDescription)}
+          aria-describedby={fieldErrors.problemDescription ? "problemDescription-error" : undefined}
           placeholder="Describe the issue (e.g. no display, sound working, vertical lines, TV not turning on...)"
           value={form.problemDescription}
           onChange={(e) => updateField("problemDescription", e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-brand-black placeholder:text-neutral-400 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20 resize-y"
         />
         {fieldErrors.problemDescription?.[0] && (
-          <p className="mt-1 text-xs text-brand-red">{fieldErrors.problemDescription[0]}</p>
+          <p id="problemDescription-error" className="mt-1 text-xs text-brand-red">{fieldErrors.problemDescription[0]}</p>
         )}
       </div>
 
       <button
         type="submit"
         disabled={submitting}
+        aria-busy={submitting}
         className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-brand-red px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-red-hover disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-black"
       >
         {submitting ? (

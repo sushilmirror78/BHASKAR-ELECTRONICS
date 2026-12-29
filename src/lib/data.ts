@@ -2,8 +2,10 @@ import { connectDB } from "@/lib/mongodb";
 import { BUSINESS_DEFAULTS, DEFAULT_SERVICES } from "@/lib/constants";
 import { Service } from "@/models/Service";
 import { SiteSettings } from "@/models/SiteSettings";
+import { getCached, setCached, PUBLIC_SETTINGS_CACHE_KEY, PUBLIC_SERVICES_CACHE_KEY } from "@/lib/redis-cache";
 
 export interface PublicSiteSettings {
+  googleAuthEnabled: boolean;
   businessName: string;
   ownerName: string;
   category: string;
@@ -39,11 +41,14 @@ export interface PublicService {
 }
 
 export async function getPublicSettings(): Promise<PublicSiteSettings> {
+  const cached = await getCached<PublicSiteSettings>(PUBLIC_SETTINGS_CACHE_KEY);
+  if (cached) return cached;
   try {
     await connectDB();
     const doc = await SiteSettings.findOne({ key: "main" }).lean();
     if (!doc) return { ...BUSINESS_DEFAULTS };
-    return {
+    const settings = {
+      googleAuthEnabled: Boolean(doc.googleAuthEnabled),
       businessName: doc.businessName,
       ownerName: doc.ownerName,
       category: doc.category,
@@ -64,24 +69,30 @@ export async function getPublicSettings(): Promise<PublicSiteSettings> {
       ownerBio: doc.ownerBio,
       serviceHours: doc.serviceHours || "",
     };
+    await setCached(PUBLIC_SETTINGS_CACHE_KEY, settings);
+    return settings;
   } catch {
     return { ...BUSINESS_DEFAULTS };
   }
 }
 
 export async function getPublicServices(): Promise<PublicService[]> {
+  const cached = await getCached<PublicService[]>(PUBLIC_SERVICES_CACHE_KEY);
+  if (cached) return cached;
   try {
     await connectDB();
     const docs = await Service.find({ isActive: true })
       .sort({ order: 1, createdAt: 1 })
       .lean();
     if (!docs.length) {
-      return DEFAULT_SERVICES.map((s, i) => ({
+      const fallback = DEFAULT_SERVICES.map((s, i) => ({
         ...s,
         id: `default-${i + 1}`,
       }));
+      await setCached(PUBLIC_SERVICES_CACHE_KEY, fallback);
+      return fallback;
     }
-    return docs.map((d) => ({
+    const services = docs.map((d) => ({
       id: String(d._id),
       slug: d.slug,
       title: d.title,
@@ -93,6 +104,8 @@ export async function getPublicServices(): Promise<PublicService[]> {
       order: d.order ?? 10,
       isActive: Boolean(d.isActive),
     }));
+    await setCached(PUBLIC_SERVICES_CACHE_KEY, services);
+    return services;
   } catch {
     return DEFAULT_SERVICES.map((s, i) => ({
       ...s,

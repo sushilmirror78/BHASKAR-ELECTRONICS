@@ -133,7 +133,7 @@ export function Footer({
           </p>
           <p className="flex items-center gap-4">
             <span>{settings.category}</span>
-            <Link href="/admin" className="hover:text-white transition-colors">
+            <Link href="/bhaskarelectronicsCNTRL/login" className="hover:text-white transition-colors">
               Admin
             </Link>
           </p>

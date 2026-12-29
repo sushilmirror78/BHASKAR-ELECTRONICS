@@ -1,4 +1,5 @@
 export const BUSINESS_DEFAULTS = {
+  googleAuthEnabled: false,
   businessName: "BHASKAR ELECTRONICS",
   ownerName: "Virendra Bhaskar",
   category: "Electronics – LED/LCD TV Repairing & Servicing",

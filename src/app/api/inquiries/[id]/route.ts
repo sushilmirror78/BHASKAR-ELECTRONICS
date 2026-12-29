@@ -4,6 +4,8 @@ import { connectDB } from "@/lib/mongodb";
 import { getAdminSession } from "@/lib/auth";
 import { inquiryUpdateSchema } from "@/lib/validation";
 import { Inquiry } from "@/models/Inquiry";
+import { isFunctionPaused } from "@/lib/controls";
+import { recordAdminAlert } from "@/lib/monitoring";
 
 export async function GET(
   _request: Request,
@@ -55,6 +57,7 @@ export async function PATCH(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (await isFunctionPaused("inquiry-management")) return NextResponse.json({ error: "Inquiry updates are paused by an administrator." }, { status: 423 });
 
   try {
     const { id } = await context.params;
@@ -81,6 +84,7 @@ export async function PATCH(
     if (!updated) {
       return NextResponse.json({ error: "Inquiry not found." }, { status: 404 });
     }
+    await recordAdminAlert({ actorId: session.sub, actorEmail: session.email, actorRole: session.role, action: "inquiry_updated", target: id, summary: `Inquiry status or notes updated by ${session.role}.`, severity: "info" });
 
     return NextResponse.json({
       inquiry: {
@@ -112,6 +116,7 @@ export async function DELETE(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (await isFunctionPaused("inquiry-management")) return NextResponse.json({ error: "Inquiry updates are paused by an administrator." }, { status: 423 });
 
   try {
     const { id } = await context.params;
@@ -124,6 +129,7 @@ export async function DELETE(
     if (!deleted) {
       return NextResponse.json({ error: "Inquiry not found." }, { status: 404 });
     }
+    await recordAdminAlert({ actorId: session.sub, actorEmail: session.email, actorRole: session.role, action: "inquiry_deleted", target: id, summary: `A repair inquiry was deleted by ${session.role}.`, severity: "warning" });
 
     return NextResponse.json({ message: "Inquiry deleted." });
   } catch (err) {

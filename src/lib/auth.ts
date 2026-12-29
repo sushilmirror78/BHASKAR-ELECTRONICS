@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import { AdminUser } from "@/models/AdminUser";
 
 export const SESSION_COOKIE_NAME = "be_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -9,7 +11,8 @@ export interface SessionPayload {
   sub: string;
   email: string;
   name: string;
-  role: "admin";
+  role: "admin" | "staff";
+  sv: number;
   exp: number;
 }
 
@@ -44,7 +47,8 @@ export function createSessionToken(user: {
   id: string;
   email: string;
   name: string;
-  role: "admin";
+  role: "admin" | "staff";
+  sessionVersion?: number;
 }): string {
   const secret = getSessionSecret();
   const payload: SessionPayload = {
@@ -52,6 +56,7 @@ export function createSessionToken(user: {
     email: user.email,
     name: user.name,
     role: user.role,
+    sv: user.sessionVersion ?? 0,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const encoded = base64UrlEncode(JSON.stringify(payload));
@@ -77,7 +82,7 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
     const payload = JSON.parse(base64UrlDecode(encoded)) as SessionPayload;
     if (!payload || typeof payload.exp !== "number") return null;
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
-    if (payload.role !== "admin") return null;
+    if (payload.role !== "admin" && payload.role !== "staff") return null;
 
     return payload;
   } catch {
@@ -88,7 +93,16 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
 export async function getAdminSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const session = verifySessionToken(token);
+  if (!session) return null;
+  try {
+    await connectDB();
+    const user = await AdminUser.findById(session.sub).select("isActive sessionVersion").lean();
+    if (!user || user.isActive === false || (user.sessionVersion ?? 0) !== session.sv) return null;
+    return session;
+  } catch {
+    return null;
+  }
 }
 
 export function setSessionCookie(response: NextResponse, token: string): void {
